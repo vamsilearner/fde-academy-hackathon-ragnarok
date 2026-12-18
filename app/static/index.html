@@ -102,17 +102,24 @@
     }
     .btn {
       border: none; border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
     }
-    .btn:hover { opacity: 0.9; }
+    .btn:hover:not(:disabled) { opacity: 0.9; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-primary { background: linear-gradient(135deg, var(--accent), #9333ea); color: #fff; }
     .btn-voice { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
     .btn-voice.listening { background: var(--danger); border-color: var(--danger); color: #fff; animation: pulse 1.2s infinite; }
+    .btn-stop-tts {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45);
+      padding: 5px 11px; font-size: 12px; border-radius: 8px;
+    }
+    .btn-stop-tts:hover:not(:disabled) { background: rgba(239, 68, 68, 0.3); color: #fff; }
     @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 50% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } }
     .voice-bar {
-      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted);
-      padding: 0 4px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 12px; color: var(--muted); padding: 0 4px;
     }
+    .voice-actions { display: flex; align-items: center; gap: 12px; }
     label.toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
   </style>
 </head>
@@ -153,22 +160,25 @@
 
     <div id="chatBox" class="chat-box">
       <div class="msg bot">
-        <div class="bubble">Welcome to LaneSure Claims Desk AI. Ask any policy, claim calculation, garage, or multimodal document question by typing or clicking the <strong>Voice</strong> button (Scenario D9). Every answer cites its deciding clause and enforces role-based access control.</div>
+        <div class="bubble">Welcome to LaneSure Claims Desk AI. Click <strong>🎙 Speak</strong> to dictate your full question (click <strong>⏹ Done &amp; Send</strong> or pause for 2.5 s when finished), or type below. Every answer cites its deciding clause and enforces role-based access control.</div>
       </div>
     </div>
 
     <div class="voice-bar">
       <span id="voiceStatus">Voice AI ready · Click Speak to ask out loud</span>
-      <label class="toggle">
-        <input type="checkbox" id="ttsToggle" checked />
-        Speak answers aloud (TTS)
-      </label>
+      <div class="voice-actions">
+        <button id="stopTtsBtn" class="btn btn-stop-tts" onclick="stopSpeaking()" disabled>🔇 Stop Speaking</button>
+        <label class="toggle">
+          <input type="checkbox" id="ttsToggle" checked />
+          Speak answers aloud (TTS)
+        </label>
+      </div>
     </div>
 
     <div class="composer">
       <button id="voiceBtn" class="btn btn-voice" onclick="toggleVoice()">🎙 Speak</button>
-      <input id="questionInput" type="text" placeholder="Ask about a claim, policy clause, garage status, or speak using Voice AI..." onkeydown="if(event.key==='Enter') sendQuestion()" />
-      <button class="btn btn-primary" onclick="sendQuestion()">Ask</button>
+      <input id="questionInput" type="text" placeholder="Ask about a claim, policy clause, garage status, or speak using Voice AI..." onkeydown="if(event.key==='Enter') handleManualSend()" />
+      <button class="btn btn-primary" onclick="handleManualSend()">Ask</button>
     </div>
   </main>
 
@@ -179,6 +189,7 @@
     const chatBox = document.getElementById("chatBox");
     const questionInput = document.getElementById("questionInput");
     const voiceBtn = document.getElementById("voiceBtn");
+    const stopTtsBtn = document.getElementById("stopTtsBtn");
     const voiceStatus = document.getElementById("voiceStatus");
     const ttsToggle = document.getElementById("ttsToggle");
     const langSelect = document.getElementById("langSelect");
@@ -226,19 +237,39 @@
       chatBox.scrollTop = chatBox.scrollHeight;
     }
 
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      stopTtsBtn.disabled = true;
+      if (!listening) {
+        voiceStatus.textContent = "Speech stopped · Voice AI ready";
+      }
+    }
+
     function speakText(text) {
-      if (!ttsToggle.checked || !("speechSynthesis" in window)) return;
+      if (!ttsToggle.checked || !("speechSynthesis" in window) || !text) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = langSelect.value || "en-IN";
       utter.rate = 1.02;
-      utter.onstart = () => { voiceStatus.textContent = "🔊 Speaking answer aloud..."; };
-      utter.onend = () => { voiceStatus.textContent = "Voice AI ready · Click Speak to ask out loud"; };
+      utter.onstart = () => {
+        stopTtsBtn.disabled = false;
+        voiceStatus.textContent = "🔊 Speaking answer aloud... (click Stop Speaking anytime)";
+      };
+      utter.onend = () => {
+        stopTtsBtn.disabled = true;
+        if (!listening) voiceStatus.textContent = "Voice AI ready · Click Speak to ask out loud";
+      };
+      utter.onerror = () => {
+        stopTtsBtn.disabled = true;
+      };
       window.speechSynthesis.speak(utter);
     }
 
     async function sendQuestion(overrideText = null) {
-      const q = (overrideText || questionInput.value).trim();
+      stopSpeaking();
+      const q = (overrideText !== null ? overrideText : questionInput.value).trim();
       if (!q) return;
       questionInput.value = "";
       appendMessage("user", q);
@@ -268,43 +299,118 @@
       }
     }
 
-    function sendPreset(q) { sendQuestion(q); }
+    function sendPreset(q) {
+      if (listening) stopVoice(false);
+      sendQuestion(q);
+    }
 
+    function handleManualSend() {
+      if (listening) {
+        stopVoice(true);
+      } else {
+        sendQuestion();
+      }
+    }
+
+    // Continuous voice dictation with 2.5s silence grace period + manual Done & Send
     let recognition = null;
     let listening = false;
+    let finalTranscript = "";
+    let silenceTimer = null;
+    let shouldSendOnStop = false;
+    const SILENCE_MS = 2500;
+
+    function clearSilenceTimer() {
+      if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      }
+    }
+
+    function stopVoice(sendNow = true) {
+      clearSilenceTimer();
+      shouldSendOnStop = sendNow;
+      if (recognition && listening) {
+        try { recognition.stop(); } catch (_) {}
+      }
+    }
+
     function toggleVoice() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         voiceStatus.textContent = "Browser SpeechRecognition unavailable—use Chrome/Edge or POST /voice/transcribe.";
         return;
       }
-      if (listening && recognition) {
-        recognition.stop();
+      if (listening) {
+        stopVoice(true);
         return;
       }
+
+      stopSpeaking();
+      finalTranscript = "";
+      shouldSendOnStop = false;
+      questionInput.value = "";
+
       recognition = new SR();
       recognition.lang = langSelect.value || "en-IN";
-      recognition.interimResults = false;
+      recognition.continuous = true;       // Don't cut off mid-sentence!
+      recognition.interimResults = true;   // Show live words as you speak
       recognition.maxAlternatives = 1;
+
       recognition.onstart = () => {
         listening = true;
         voiceBtn.classList.add("listening");
-        voiceBtn.textContent = "⏹ Listening...";
-        voiceStatus.textContent = "🎙 Listening... speak your question clearly";
+        voiceBtn.textContent = "⏹ Done & Send";
+        voiceStatus.textContent = "🎙 Listening... finish your full question, then click 'Done & Send' (or pause 2.5 s)";
       };
-      recognition.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        voiceStatus.textContent = "Heard: " + transcript;
-        sendQuestion(transcript);
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += piece + " ";
+          } else {
+            interim += piece;
+          }
+        }
+        const combined = (finalTranscript + interim).trim();
+        questionInput.value = combined;
+        voiceStatus.textContent = "🎙 Hearing: \"" + combined + "\"";
+
+        // Reset 2.5-second silence timer every time the user speaks a new word
+        clearSilenceTimer();
+        if (combined.length > 0) {
+          silenceTimer = setTimeout(() => {
+            stopVoice(true);
+          }, SILENCE_MS);
+        }
       };
+
       recognition.onerror = (e) => {
-        voiceStatus.textContent = "Voice error: " + e.error;
+        clearSilenceTimer();
+        if (e.error !== "aborted") {
+          voiceStatus.textContent = "Voice error: " + e.error;
+        }
       };
+
       recognition.onend = () => {
+        clearSilenceTimer();
         listening = false;
         voiceBtn.classList.remove("listening");
         voiceBtn.textContent = "🎙 Speak";
+
+        const captured = questionInput.value.trim();
+        if (shouldSendOnStop && captured) {
+          shouldSendOnStop = false;
+          sendQuestion(captured);
+        } else if (!captured) {
+          voiceStatus.textContent = "Voice AI ready · Click Speak to ask out loud";
+        } else {
+          voiceStatus.textContent = "Voice captured in box · Press Enter or click Ask to send";
+        }
       };
+
       recognition.start();
     }
   </script>
