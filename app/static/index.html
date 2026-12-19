@@ -93,6 +93,14 @@
     .pill.val { background: rgba(236, 72, 153, 0.16); color: #f472b6; border-color: rgba(236, 72, 153, 0.35); }
     .pill.refused { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
     .pill.src { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border-color: var(--border); font-weight: 500; }
+    .btn-ref-toggle {
+      font-size: 11px; padding: 3px 9px; border-radius: 6px; font-weight: 600; cursor: pointer;
+      background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid var(--border);
+      transition: all 0.15s ease;
+    }
+    .btn-ref-toggle:hover { border-color: var(--accent-2); color: #fff; }
+    .refs-container { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .refs-container.visible { display: flex; }
     .composer {
       display: flex; gap: 10px; align-items: center; background: var(--panel);
       border: 1px solid var(--border); border-radius: 14px; padding: 10px;
@@ -225,13 +233,31 @@
         if (meta.latencyMs !== undefined) {
           row.innerHTML += `<span class="pill">${meta.latencyMs} ms</span>`;
         }
-        (meta.sources || []).forEach(s => {
-          const sp = document.createElement("span");
-          sp.className = "pill src";
-          sp.textContent = "📄 " + s;
-          row.appendChild(sp);
-        });
+        const srcs = meta.sources || [];
+        let refsBox = null;
+        if (srcs.length > 0) {
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "btn-ref-toggle";
+          toggleBtn.textContent = `Show References (${srcs.length})`;
+
+          refsBox = document.createElement("div");
+          refsBox.className = "refs-container";
+          srcs.forEach(s => {
+            const sp = document.createElement("span");
+            sp.className = "pill src";
+            sp.textContent = "📄 " + s;
+            refsBox.appendChild(sp);
+          });
+
+          toggleBtn.addEventListener("click", () => {
+            const shown = refsBox.classList.toggle("visible");
+            toggleBtn.textContent = shown ? "Hide References" : `Show References (${srcs.length})`;
+          });
+          row.appendChild(toggleBtn);
+        }
         wrap.appendChild(row);
+        if (refsBox) wrap.appendChild(refsBox);
       }
       chatBox.appendChild(wrap);
       chatBox.scrollTop = chatBox.scrollHeight;
