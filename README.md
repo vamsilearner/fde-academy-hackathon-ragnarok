@@ -5,9 +5,9 @@
 An enterprise-grade, multimodal **Claims Desk AI + Voice AI** assistant for LaneSure General Insurance that ingests ~100 messy documents and a read-only SQLite claims database, computes payable amounts deterministically in Python, enforces role-based access control and PII masking, cites every answer down to the deciding clause, and supports live voice Q&A (including Hinglish).
 
 |                |                                                                                                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Live assistant | [https://fde-academy-hackathon-ragnarok.onrender.com/](https://fde-academy-hackathon-ragnarok.onrender.com/) (Voice + Chat UI), `/ask` (API), [`/docs`](https://fde-academy-hackathon-ragnarok.onrender.com/docs) (Swagger) |
-| Team (Solo)    | Kancharla Vamsikrishna Prasad — [github.com/vamsilearner](https://github.com/vamsilearner)                                                                                                                                  |
+| Team (Solo)    | Kancharla Vamsikrishna Prasad — [github.com/vamsilearner](https://github.com/vamsilearner)                                                                                                                                  | (linkedin.com/in/vamsikinn/)[https://www.linkedin.com/in/vamsikinn/] |
 
 ## What it does
 
